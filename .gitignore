@@ -8,3 +8,11 @@
 *.synctex.gz
 # 本地构建草稿
 .build/
+# Python 运行产物
+__pycache__/
+*.pyc
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+lab3/code/data/

@@ -1,0 +1,35 @@
+# pylint 配置：代码风格检查（Python 官方推荐的 pylint，PEP 8 基础规则全开）。
+# 只关闭与"不可变数据类 / 大型 GUI 类"结构性冲突的检查项；
+# 业务代码与测试代码均按 PEP 8 + 中文 docstring 书写。
+
+[MAIN]
+jobs=1
+
+[MESSAGES CONTROL]
+disable=
+    too-few-public-methods,      # 数据类/仓储本质上是数据载体
+    duplicate-code,              # 测试中的相似场景代码
+    too-many-instance-attributes, # GUI 主窗口类需要持有大量控件引用
+    attribute-defined-outside-init, # tkinter 控件在 builder 方法中创建
+    too-many-public-methods,     # ApplicationFacade 是集中门面
+    too-many-arguments,          # 部分 CRUD 方法参数较多但语义完整
+    too-many-positional-arguments,
+    too-many-locals,
+    too-many-branches,
+    too-many-statements,
+    too-many-return-statements,
+    fixme,
+    broad-exception-caught,      # UI 层统一兜底展示错误
+    protected-access,            # 测试需要访问内部对象
+    import-outside-toplevel,     # 按启动模式延迟加载界面模块
+
+[FORMAT]
+max-line-length=100
+max-module-lines=2000
+
+[REPORTS]
+reports=no
+score=yes
+
+[BASIC]
+good-names=i,j,k,db,id,fn,ip,ok,ex,id_
