@@ -94,15 +94,27 @@ python main.py --mode demo
 # 5) 运行全部单元测试（93 个用例）
 python -m unittest discover -s tests -t . -v
 
-# 6) 代码风格检查（pylint，需先 pip install pylint；本项目得分 9.97/10）
+# 6) 代码风格检查（pylint，需先 pip install pylint；本项目得分 9.94/10）
 python -m pylint secondhand main.py --rcfile=.pylintrc
 
 # 7) REQ-018 性能自测（1 万条商品 + 100 次关键词+分类查询）
 python -m secondhand.scripts.perf_check
+
+# 8) GUI 截图（自动造演示数据并输出 6 张截图到 docs/，报告素材）
+python -m secondhand.scripts.gui_shot
 ```
 
 预置账号：管理员 `admin / admin123456`（不可通过注册页面获得）；普通用户请在界面注册
 （Mock 短信网关会把验证码直接显示在界面/控制台上）。
+
+## 3.1 GUI 风格说明（对齐实验二界面稿）
+
+桌面 GUI 的外观按实验二 `UI设计规格.md` 的设计令牌实现（`secondhand/ui/theme.py`）：
+
+- 主色 `#FF6B35`（主按钮/价格/选中态）、背景 `#F5F6F8`、白卡片 + 1px 分割线描边；
+- 商品 7 态 / 预约 7 态的状态徽标共用同一套 7 色（成功/警告/危险/信息/完成/中性）；
+- 每个功能页签底部标注该屏对应的 REQ 编号，与实验二“每屏注脚带需求编号”的约定一致；
+- tkinter 无圆角与阴影能力，卡片以“白底 + 描边”近似实验二“圆角 12 卡片”，属框架限制。
 
 ## 4. 需求覆盖与测试口径
 
