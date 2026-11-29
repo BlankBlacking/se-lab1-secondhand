@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wt
-from pathlib import Path
 
 from PIL import Image
 
@@ -60,8 +59,6 @@ def capture_window(hwnd: int, width: int, height: int, path: str) -> None:
 
 def main() -> None:
     """入口：由 gui_shot 脚本调用。"""
-    from secondhand.scripts.gui_shot import build_and_capture  # noqa: F401
-
     raise SystemExit("请使用 python -m secondhand.scripts.gui_shot")
 
 

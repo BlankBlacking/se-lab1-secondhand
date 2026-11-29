@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 
 from secondhand.domain.enums import GoodsStatus
-from secondhand.domain.errors import PermissionDeniedError, ValidationError
+from secondhand.domain.errors import NotFoundError, PermissionDeniedError, ValidationError
 from tests.helpers import SecondhandTestCase, publish_goods, register
 
 
@@ -62,8 +62,8 @@ class SearchTest(SecondhandTestCase):
         with self.assertRaises(PermissionDeniedError):
             visitor.facade.search(status=GoodsStatus.DRAFT)
 
-    def test_reserved_goods_visible_to_its_buyer(self):
-        """已预约商品的详情对预约双方与管理员可见，对其他买家不可见。"""
+    def test_reserved_goods_available_to_signed_in_waitlist_buyers(self):
+        """登录买家可主动找到候补商品，访客和默认搜索仍只展示已发布。"""
         seller = self.world.new_context()
         buyer = self.world.new_context()
         other = self.world.new_context()
@@ -72,11 +72,17 @@ class SearchTest(SecondhandTestCase):
         register(other, "rv_other", "13800081006")
         goods_id = publish_goods(seller, self.admin, title="已约商品")
         buyer.facade.reserve(goods_id)
+        self.assertEqual(other.facade.search(), [])
+        self.assertEqual([row["id"] for row in other.facade.search(status=GoodsStatus.RESERVED)],
+                         [goods_id])
         self.assertEqual(buyer.facade.goods_detail(goods_id)["id"], goods_id)
         self.assertEqual(seller.facade.goods_detail(goods_id)["id"], goods_id)
-        with self.assertRaises(Exception) as caught:
-            other.facade.goods_detail(goods_id)
-        self.assertIn("不存在", str(caught.exception))
+        self.assertEqual(other.facade.goods_detail(goods_id)["id"], goods_id)
+        visitor = self.world.new_context()
+        with self.assertRaises(NotFoundError):
+            visitor.facade.goods_detail(goods_id)
+        with self.assertRaises(PermissionDeniedError):
+            visitor.facade.search(status=GoodsStatus.RESERVED)
 
 
 class StatsTest(SecondhandTestCase):

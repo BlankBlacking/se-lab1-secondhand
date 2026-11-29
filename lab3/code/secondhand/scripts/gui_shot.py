@@ -38,6 +38,7 @@ def main() -> None:
     app = AppContext(tmp_db, seed=True)
     root = tk.Tk()
     gui = SecondhandApp(root, app)
+    gui._show_login()
     _snapshot(root, str(out_dir / "gui-01-登录页.png"))
     app.facade.login("admin", "admin123456")
     gui._show_main()

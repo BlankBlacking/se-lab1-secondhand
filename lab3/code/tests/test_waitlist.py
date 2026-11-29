@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 
 from secondhand.domain.enums import GoodsStatus
-from secondhand.domain.errors import ConflictError
+from secondhand.domain.errors import ConflictError, IllegalTransitionError
 from tests.helpers import SecondhandTestCase, publish_goods, register
 
 
@@ -86,6 +86,36 @@ class WaitlistTest(SecondhandTestCase):
             buyer2.facade.contact_of(second["reservation_id"])
         with self.assertRaises(Exception):
             seller.facade.contact_of(second["reservation_id"])
+
+    def test_explicit_waitlist_after_stale_reservation_keeps_contact_private(self):
+        """旧页面不会静默入队；递补成功后才向卖家展示补充联系方式。"""
+        seller = self.world.new_context()
+        first = self.world.new_context()
+        second = self.world.new_context()
+        register(seller, "queue_seller", "13800061201")
+        register(first, "queue_first", "13800061202")
+        register(second, "queue_second", "13800061203")
+        goods_id = publish_goods(seller, self.admin)
+        active_id = first.facade.reserve(goods_id)["reservation_id"]
+        with self.assertRaisesRegex(ConflictError, "已有一条有效预约"):
+            first.facade.reserve(goods_id)
+        with self.assertRaisesRegex(ConflictError, "已预约"):
+            second.facade.reserve(goods_id, "QQ 2345", request_id="queue-form",
+                                  expected_status=GoodsStatus.PUBLISHED)
+        self.assertEqual(second.facade.my_reservations(), [])
+        result = second.facade.reserve(goods_id, "QQ 2345", request_id="queue-form",
+                                       expected_status=GoodsStatus.RESERVED)
+        self.assertEqual(result["position"], 1)
+        reservation_id = result["reservation_id"]
+        self.assertEqual(second.facade.reserve(goods_id, "QQ 2345", request_id="queue-form"),
+                         result)
+        queue = {row["id"]: row for row in seller.facade.received_reservations()}
+        self.assertEqual(queue[reservation_id]["extra_contact"], "")
+        with self.assertRaises(IllegalTransitionError):
+            seller.facade.contact_of(reservation_id)
+        seller.facade.confirm_reservation(active_id)
+        seller.facade.cancel_reservation(active_id)
+        self.assertEqual(seller.facade.contact_of(reservation_id)["extra_contact"], "QQ 2345")
 
     def test_refuse_promotes(self):
         """卖家拒绝 → 候补同样递补（REQ-010、REQ-030）。"""
