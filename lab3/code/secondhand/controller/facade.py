@@ -11,13 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 
 from secondhand.domain.entities import Goods, Reservation, User
-from secondhand.domain.enums import CodePurpose, GoodsStatus, LogAction, UserStatus
-from secondhand.domain.errors import (
-    AuthError,
-    DomainError,
-    PermissionDeniedError,
-    ValidationError,
-)
+from secondhand.domain.enums import CodePurpose, GoodsStatus, LogAction, ReservationStatus
+from secondhand.domain.errors import PermissionDeniedError, ValidationError
 from secondhand.repository.timeutil import format_price, parse_price_cents
 
 if TYPE_CHECKING:
@@ -69,6 +64,7 @@ class ApplicationFacade:
         self._app.auth_service.change_phone(
             self._user.id, new_phone, old_code, new_code
         )
+        self._user = self._app.user_repo.get(self._user.id)
 
     def cancel_account(self) -> None:
         """注销账号（REQ-033）。"""
@@ -98,7 +94,7 @@ class ApplicationFacade:
     # ------------------------------------------------------------------ 分类
 
     def list_categories(self, enabled_only: bool = False) -> list[dict]:
-        """分类列表（所有登录用户可用）。"""
+        """分类列表（含访客查询）。"""
         return [
             {
                 "id": category.id,
@@ -295,11 +291,15 @@ class ApplicationFacade:
 
     # ------------------------------------------------------------------ 预约
 
-    def reserve(self, goods_id: int, extra_contact: str = "") -> dict:
+    def reserve(
+        self, goods_id: int, extra_contact: str = "", *,
+        request_id: str = "", expected_status: GoodsStatus | None = None,
+    ) -> dict:
         """发起预约；已有有效预约时加入候补（REQ-009、REQ-030）。"""
         self._require_login()
         return self._app.reservation_service.reserve(
-            self._user.id, goods_id, extra_contact
+            self._user.id, goods_id, extra_contact, request_id,
+            expected_status=expected_status,
         )
 
     def cancel_reservation(self, reservation_id: int) -> None:
@@ -431,8 +431,12 @@ class ApplicationFacade:
             "status": reservation.status.value,
             "status_label": reservation.status.label,
             "position": reservation.position,
-            "extra_contact": reservation.extra_contact or "",
+            "extra_contact": (reservation.extra_contact or "")
+            if contact_visible or (self._user and self._user.id == reservation.buyer_id)
+            else "",
             "contact_visible": contact_visible,
+            "has_reviewed": reservation.status is ReservationStatus.COMPLETED
+            and self.has_reviewed(reservation.id),
             "is_buyer_side": self._user is not None and self._user.id == reservation.buyer_id,
             "is_seller_side": self._user is not None and self._user.id == seller_id,
             "i_am_buyer": self._user is not None and self._user.id == reservation.buyer_id,

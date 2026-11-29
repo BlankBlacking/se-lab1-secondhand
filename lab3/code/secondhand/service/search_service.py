@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """查询与统计服务：组合查询（REQ-008）与分类统计（REQ-016）。
 
-可见范围按角色裁剪（REQ-002）：访客/买家只能查已发布商品；卖家按非
-已发布状态过滤时只能查自己的商品；管理员可查全部状态。已注销卖家的
+可见范围按角色裁剪（REQ-002）：访客和买家默认查已发布商品；登录买家
+可查询已预约商品以加入候补。其他非公开状态仅卖家本人和管理员可查。已注销卖家的
 商品对外一律不可见（REQ-033）。
 """
 
@@ -48,7 +48,7 @@ class SearchService:
             return self._goods.search(replace(query, status=GoodsStatus.PUBLISHED))
         if viewer is None:
             raise PermissionDeniedError("请先登录")
-        if viewer.is_admin:
+        if viewer.is_admin or status is GoodsStatus.RESERVED:
             return self._goods.search(query)
         return self._goods.search(replace(query, seller_id=viewer.id))
 
@@ -56,8 +56,7 @@ class SearchService:
         """商品详情：按权限裁剪（REQ-002、REQ-033）。
 
         可见条件：查看者是管理员；或查看者就是卖家本人；否则卖家必须未
-        注销，且商品已发布、或查看者在该商品上有预约记录。已注销卖家的
-        商品对所有人（含历史交易对手）都按“不存在”处理（REQ-033）。
+        注销，且商品已发布、已预约且查看者登录、或查看者有历史预约记录。
         """
         goods = self._goods.get(goods_id)
         if goods is None:
@@ -75,6 +74,8 @@ class SearchService:
         ):
             return goods
         if goods.status is GoodsStatus.PUBLISHED:
+            return goods
+        if viewer is not None and goods.status is GoodsStatus.RESERVED:
             return goods
         raise NotFoundError("商品不存在")
 

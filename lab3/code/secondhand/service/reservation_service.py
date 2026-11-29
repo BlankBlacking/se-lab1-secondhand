@@ -66,7 +66,8 @@ class ReservationService:
         return uuid.uuid4().hex
 
     def reserve(
-        self, buyer_id: int, goods_id: int, extra_contact: str = "", request_id: str = ""
+        self, buyer_id: int, goods_id: int, extra_contact: str = "", request_id: str = "",
+        *, expected_status: GoodsStatus | None = None,
     ) -> dict:
         """买家发起预约；已有有效预约时加入候补（REQ-009、REQ-012、REQ-013、REQ-030）。
 
@@ -81,7 +82,7 @@ class ReservationService:
                 if replay is not None:
                     return replay
                 snapshot = self._reserve_inner(
-                    buyer_id, goods_id, extra_contact, request_id
+                    buyer_id, goods_id, extra_contact, request_id, expected_status
                 )
                 self._idempotency.complete(request_id, snapshot)
                 self._log.record(
@@ -223,7 +224,8 @@ class ReservationService:
     # ------------------------------------------------------------------ 内部实现
 
     def _reserve_inner(
-        self, buyer_id: int, goods_id: int, extra_contact: Optional[str], request_id: str
+        self, buyer_id: int, goods_id: int, extra_contact: Optional[str], request_id: str,
+        expected_status: GoodsStatus | None,
     ) -> dict:
         """预约核心逻辑：调用方必须已在写事务内。
 
@@ -237,10 +239,14 @@ class ReservationService:
         goods = self._goods.get(goods_id)
         if goods is None:
             raise NotFoundError("商品不存在")
+        if expected_status is not None and goods.status is not expected_status:
+            raise ConflictError(f"商品状态已变为「{goods.status.label}」，请核对后重新提交")
         if goods.seller_id == buyer_id:
             raise ConflictError("不能预约自己发布的商品")
         seller = self._users.get(goods.seller_id)
-        if seller is None or not buyer.phone or not seller.phone:
+        if seller is None or seller.is_cancelled:
+            raise NotFoundError("商品不存在")
+        if not buyer.phone or not seller.phone:
             raise ConflictError("买卖双方必须都已填写联系方式才能预约")
         if goods.status is GoodsStatus.PUBLISHED:
             GoodsStateMachine.next(goods.status, GoodsAction.RESERVE)
@@ -258,13 +264,16 @@ class ReservationService:
                 "message": "预约成功，等待卖家确认",
             }
         if goods.status is GoodsStatus.RESERVED:
-            if self._reservations.find_active(goods_id) is None:
+            active = self._reservations.find_active(goods_id)
+            if active is None:
                 raise ConflictError("商品数据不一致：已预约商品没有有效预约")
+            if active.buyer_id == buyer_id:
+                raise ConflictError("您已有一条有效预约")
             position = self._reservations.next_position(goods_id)
             try:
                 reservation_id = self._reservations.create(
                     goods_id, buyer_id, ReservationStatus.WAITLIST,
-                    request_id, self._clock(), position=position,
+                    request_id, self._clock(), position=position, extra_contact=extra_contact,
                 )
             except sqlite3.IntegrityError:
                 raise ConflictError("您已在该商品的候补队列中，不能重复加入") from None

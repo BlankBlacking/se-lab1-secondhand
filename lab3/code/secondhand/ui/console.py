@@ -41,7 +41,10 @@ class ConsoleApp:
     def _input(self, prompt: str) -> str:
         self.out.write(prompt)
         self.out.flush()
-        return sys.stdin.readline().strip()
+        line = sys.stdin.readline()
+        if line == "":
+            raise EOFError
+        return line.strip()
 
     def _safe(self, action: Callable, *args, **kwargs) -> bool:
         """执行 facade 调用；成功返回 True（结果在 last_result），失败打印并返回 False。"""
@@ -279,7 +282,7 @@ class ConsoleApp:
                 extra = self._input("另填联系方式（回车=仅用注册手机号）：")
                 self._safe(self.facade.confirm_reservation, reservation_id, extra)
             elif choice == "r":
-                self._safe(self.facade.refuse_reservation, reservation_id)
+                self._safe(self.facade.cancel_reservation, reservation_id)
             else:
                 self._show_contact(reservation_id)
 
@@ -546,4 +549,7 @@ class ConsoleApp:
 def run_console(app) -> None:
     """启动命令行界面。"""
     console = ConsoleApp(app.facade)
-    console.run()
+    try:
+        console.run()
+    except EOFError:
+        print()

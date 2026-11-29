@@ -8,8 +8,7 @@
 
 把实验二的 11 张 UML 设计图实现为 **Python 3 标准库**的可运行软件：领域层（实体/枚举/状态机）、
 仓储层（SQLite）、服务层（业务规则与事务）、接口层（ApplicationFacade 角色拦截）、
-界面层（tkinter 桌面 GUI + 命令行 CLI），共 **5405 行源码（36 个文件）+ 1708 行单元测试（11 个文件，93 个用例）**，
-无任何第三方运行时依赖。
+界面层（tkinter 桌面 GUI + 命令行 CLI）。核心功能仅使用标准库。安装 Pillow 后，桌面界面也可以预览 JPEG 商品图片。
 
 ## 1. 技术选型：为什么是 Python 标准库（与实验二设计的不一致说明）
 
@@ -71,10 +70,10 @@ code/
 │   └── scripts/
 │       ├── demo.py            # 一键演示：完整业务流转（12 个 STEP）
 │       └── perf_check.py      # REQ-018 性能自测：1 万条商品 + 100 次查询
-└── tests/                     # unittest 单元测试：93 个用例，覆盖全部 REQ 验收口径
+└── tests/                     # unittest 单元测试，覆盖主要业务规则
 ```
 
-## 3. 运行方法（Windows，Python 3.10+）
+## 3. 运行方法（Python 3.10+）
 
 ```powershell
 cd code
@@ -91,30 +90,41 @@ python main.py --mode cli
 # 4) 一键演示：完整业务流转 + 每个步骤对应的 REQ 编号（运行结果素材）
 python main.py --mode demo
 
-# 5) 运行全部单元测试（93 个用例）
+# 5) 运行全部单元测试
 python -m unittest discover -s tests -t . -v
 
-# 6) 代码风格检查（pylint，需先 pip install pylint；本项目得分 9.94/10）
+# 6) 代码风格检查（pylint，需先 pip install pylint；本项目得分 9.97/10）
 python -m pylint secondhand main.py --rcfile=.pylintrc
 
 # 7) REQ-018 性能自测（1 万条商品 + 100 次关键词+分类查询）
 python -m secondhand.scripts.perf_check
-
-# 8) GUI 截图（自动造演示数据并输出 6 张截图到 docs/，报告素材）
-python -m secondhand.scripts.gui_shot
 ```
 
 预置账号：管理员 `admin / admin123456`（不可通过注册页面获得）；普通用户请在界面注册
 （Mock 短信网关会把验证码直接显示在界面/控制台上）。
 
-## 3.1 GUI 风格说明（对齐实验二界面稿）
+在当前 Debian 云镜像中，图形模式使用带 Xft 字体支持的系统 Python，即
+`/usr/bin/python3 main.py --mode gui`。桌面模式需要有效的 X11 显示，无图形会话时可使用 CLI。
+如需预览 JPEG，可在运行 GUI 的 Python 环境安装 Pillow。
 
-桌面 GUI 的外观按实验二 `UI设计规格.md` 的设计令牌实现（`secondhand/ui/theme.py`）：
+### 桌面操作
 
-- 主色 `#FF6B35`（主按钮/价格/选中态）、背景 `#F5F6F8`、白卡片 + 1px 分割线描边；
-- 商品 7 态 / 预约 7 态的状态徽标共用同一套 7 色（成功/警告/危险/信息/完成/中性）；
-- 每个功能页签底部标注该屏对应的 REQ 编号，与实验二“每屏注脚带需求编号”的约定一致；
-- tkinter 无圆角与阴影能力，卡片以“白底 + 描边”近似实验二“圆角 12 卡片”，属框架限制。
+1. 访客可在商品市场搜索已发布商品并打开详情。通过详情登录后会返回该商品，可直接进入预约确认。
+2. 登录买家通过「可加入候补」筛选找到已预约商品。提交成功后，「我的预约」会选中对应记录。
+3. 卖家在「我的商品」填写商品信息，可以保存草稿或提交审核。管理员在「审核台」检查详情后处理。
+4. 卖家在「收到的预约」确认、拒绝或取消预约。递补后，新的有效预约可查看双方联系方式。
+5. 买家确认交易完成后，双方可从各自的预约页评价。管理员可按类型、操作者和日期范围查询日志。
+
+## 3.2 查看模拟商品与交易
+
+在 `code/` 目录中运行以下命令。脚本从 `demo_data/` 导入 8 个模拟账号、24 件带模拟配图的商品、14 条预约和 4 条评价，生成独立的演示数据库。
+
+```powershell
+python -m secondhand.scripts.seed_samples
+python main.py --db data/demo.db
+```
+
+以 `demo_lin` 登录可查看买卖双方的预约记录。模拟用户共用密码 `CampusDemo2026`。管理员可用预置账号进入审核台。若数据库已存在，可以用 `--db` 指定一个新文件。复制或移动项目后，在新位置重新生成演示数据库，以便关联当地的图片路径。
 
 ## 4. 需求覆盖与测试口径
 
