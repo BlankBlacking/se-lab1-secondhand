@@ -1,0 +1,34 @@
+name: Secondhand CI
+
+# 每次推送均验证，面向 main 的合并请求也在合入前验证。
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: lab3/code
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # 项目核心与 unittest 均只用标准库，无需安装实验分析工具。
+      - name: Check syntax
+        run: python -m compileall -q main.py secondhand tests
+      - name: Run all tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Smoke test the demo
+        run: python main.py --mode demo --db "$RUNNER_TEMP/secondhand.db"

@@ -6,6 +6,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
+# SQLite INTEGER 按有符号 64 位整数存储；所有价格均以分为单位。
+_MAX_PRICE_CENTS = 2**63 - 1
+
 
 def iso(dt: Optional[datetime]) -> Optional[str]:
     """datetime → ISO 字符串（数据库存储格式）。"""
@@ -28,12 +31,15 @@ def parse_price_cents(text: str) -> int:
     parts = text.split(".")
     if len(parts) > 2:
         raise ValueError("价格格式不合法")
-    if not parts[0].lstrip("-").isdigit():
+    # int("-0") 会丢掉负号；必须在整数和小数部分相加之前拒绝。
+    if text.startswith("-"):
+        raise ValueError("价格必须大于 0")
+    if not parts[0].isdecimal():
         raise ValueError("价格格式不合法")
     yuan = int(parts[0])
     if len(parts) == 2:
         frac = parts[1]
-        if not frac.isdigit() or len(frac) > 2:
+        if not frac.isdecimal() or len(frac) > 2:
             raise ValueError("价格最多两位小数")
         cents = int(frac) if len(frac) == 2 else int(frac) * 10
     else:
@@ -41,6 +47,8 @@ def parse_price_cents(text: str) -> int:
     total = yuan * 100 + cents
     if total <= 0:
         raise ValueError("价格必须大于 0")
+    if total > _MAX_PRICE_CENTS:
+        raise ValueError("价格超出可存储范围")
     return total
 
 

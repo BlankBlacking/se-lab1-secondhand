@@ -97,7 +97,7 @@ def run_demo(_app: AppContext) -> None:
     buyer1.facade.review(result["reservation_id"], 5, "卖家很好沟通")
     seller.facade.review(result["reservation_id"], 4, "买家很守时")
     card = seller.facade.goods_detail(goods_id)
-    print(f"  买家给卖家 5 分，卖家给买家 4 分")
+    print("  买家给卖家 5 分，卖家给买家 4 分")
     print(f"  卖家综合评分（对外展示）：{card['seller_credit_text']}")
     print(f"  买家一综合评分：{seller.facade.credit_text(buyer1_user.id)}")
 

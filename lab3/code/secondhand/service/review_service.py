@@ -50,7 +50,8 @@ class ReviewService:
         self, reviewer_id: int, reservation_id: int, score: int, comment: str = ""
     ) -> None:
         """对一笔已完成交易中的对方进行评价（REQ-025）。"""
-        if score not in (1, 2, 3, 4, 5):
+        # 布尔值是 int 的子类，5.0 也与 5 相等；不能只判断成员关系。
+        if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
             raise ValidationError("评分必须是 1～5 的整数")
         comment = (comment or "").strip()
         try:

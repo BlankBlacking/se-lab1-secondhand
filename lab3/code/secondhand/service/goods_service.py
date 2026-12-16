@@ -15,7 +15,6 @@ from typing import Optional
 from secondhand.domain.entities import Goods
 from secondhand.domain.enums import GoodsAction, GoodsStatus, LogAction, ReservationStatus
 from secondhand.domain.errors import (
-    ConflictError,
     DomainError,
     IllegalTransitionError,
     NotFoundError,
@@ -86,30 +85,32 @@ class GoodsService:
     ) -> Goods:
         """新建草稿或编辑草稿：草稿只对发布者本人可见（REQ-003）。"""
         title, description = self._validate_content(title, description, price_cents)
-        self._validate_category(category_id, require_enabled=True)
-        images = [_image_entry(path) for path in image_paths]
-        if len(images) > _MAX_IMAGES:
+        if len(image_paths) > _MAX_IMAGES:
             raise ValidationError(f"一件商品最多 {_MAX_IMAGES} 张图片")
-        now = self._clock()
-        if goods_id is None:
-            new_id = self._goods.create(
-                seller_id, category_id, title, description, price_cents, now
-            )
-        else:
-            goods = self._require_seller_goods(seller_id, goods_id)
-            if goods.status is not GoodsStatus.DRAFT:
-                raise IllegalTransitionError(
-                    f"商品当前状态为「{goods.status.label}」，只有草稿可以直接编辑"
+        # 文件检查放在写锁外；分类、草稿和所有图片元数据在同一事务中处理。
+        images = [_image_entry(path) for path in image_paths]
+        with self._db_immediate():
+            self._validate_category(category_id, require_enabled=True)
+            now = self._clock()
+            if goods_id is None:
+                new_id = self._goods.create(
+                    seller_id, category_id, title, description, price_cents, now
                 )
-            self._goods.update_content(
-                goods_id, title, description, price_cents, category_id, now
-            )
-            new_id = goods_id
-        self._images.save_all(new_id, images)
-        goods = self._goods.get(new_id)
-        if goods is None:
-            raise NotFoundError("商品保存失败")
-        return goods
+            else:
+                goods = self._require_seller_goods(seller_id, goods_id)
+                if goods.status is not GoodsStatus.DRAFT:
+                    raise IllegalTransitionError(
+                        f"商品当前状态为「{goods.status.label}」，只有草稿可以直接编辑"
+                    )
+                self._goods.update_content(
+                    goods_id, title, description, price_cents, category_id, now
+                )
+                new_id = goods_id
+            self._images.save_all(new_id, images)
+            goods = self._goods.get(new_id)
+            if goods is None:
+                raise NotFoundError("商品保存失败")
+            return goods
 
     def submit(self, seller_id: int, goods_id: int) -> None:
         """草稿提交审核：不能跳过审核直接发布（REQ-004）。"""
